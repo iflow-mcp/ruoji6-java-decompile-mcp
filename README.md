@@ -20,7 +20,7 @@
 
 ### 方式一：通过 uvx 直接使用（推荐）
 
-无需安装，直接在 MCP 配置中使用：
+无需安装，直接在 MCP 配置中使用(可让ai自动下载cfr-0.152.jar然后你手动配置路径)：
 
 ```json
 {
@@ -29,6 +29,9 @@
       "type": "stdio",
       "command": "uvx",
       "args": ["java-decompiler-mcp"],
+      "env": {
+        "CFR_PATH": "/你的路径/cfr-0.152.jar"
+      },
       "disabled": false
     }
   }

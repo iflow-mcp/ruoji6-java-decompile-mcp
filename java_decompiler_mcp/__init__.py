@@ -35,7 +35,10 @@ def get_cfr_path() -> Optional[str]:
     cwd = Path.cwd()
     cfr_files = list(cwd.glob("cfr-*.jar"))
     if cfr_files:
-        return str(cfr_files[0])
+        # 确保文件真实存在且可读
+        cfr_path = cfr_files[0]
+        if cfr_path.is_file() and os.access(cfr_path, os.R_OK):
+            return str(cfr_path)
     
     return None
 
@@ -284,14 +287,41 @@ def check_cfr_status() -> str:
     cfr_path = get_cfr_path()
     
     if cfr_path:
-        return f"✅ CFR 已就绪\n路径: {cfr_path}"
+        # 检查文件是否真实存在
+        if os.path.isfile(cfr_path):
+            file_size = os.path.getsize(cfr_path) / 1024 / 1024  # MB
+            return (
+                f"✅ CFR 已就绪\n"
+                f"路径: {cfr_path}\n"
+                f"大小: {file_size:.2f} MB"
+            )
+        else:
+            return (
+                f"❌ CFR 路径配置错误\n"
+                f"配置的路径: {cfr_path}\n"
+                f"文件不存在，请检查路径或重新下载"
+            )
     else:
         return (
             "⚠️ CFR 未找到\n"
-            "可以通过以下方式配置:\n"
-            "1. 设置环境变量 CFR_PATH 指向 cfr.jar\n"
-            "2. 将 cfr-*.jar 放在当前工作目录\n"
-            "3. 调用 download_cfr_tool 自动下载"
+            "当前状态: 未配置 CFR 反编译器\n\n"
+            "配置方法:\n"
+            "在 MCP 配置文件中添加环境变量，指定 CFR jar 文件路径:\n\n"
+            '{\n'
+            '  "mcpServers": {\n'
+            '    "java-decompiler": {\n'
+            '      "command": "uvx",\n'
+            '      "args": ["java-decompiler-mcp"],\n'
+            '      "env": {\n'
+            '        "CFR_PATH": "/你的路径/cfr-0.152.jar"\n'
+            '      },\n'
+            '      "disabled": false\n'
+            '    }\n'
+            '  }\n'
+            '}\n\n'
+            "或者:\n"
+            f"1. 将 cfr-*.jar 放在当前工作目录: {os.getcwd()}\n"
+            "2. 调用 download_cfr_tool 自动下载到当前目录"
         )
 
 
