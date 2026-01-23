@@ -442,7 +442,7 @@ def check_cfr_status() -> str:
             '  "mcpServers": {\n'
             '    "java-decompiler": {\n'
             '      "command": "uvx",\n'
-            '      "args": ["java-decompiler-mcp"],\n'
+            '      "args": ["java-decompile-mcp"],\n'
             '      "env": {\n'
             '        "CFR_PATH": "/你的路径/cfr-0.152.jar"\n'
             '      },\n'

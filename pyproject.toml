@@ -1,6 +1,6 @@
 [project]
 name = "java-decompile-mcp"
-version = "0.3.0"
+version = "0.3.1"
 description = "MCP server for Java class and jar file decompilation using CFR"
 readme = "README.md"
 requires-python = ">=3.10"
