@@ -12,6 +12,7 @@
 - ✅ 直接保存到文件系统（避免 token 限制）
 - ✅ 实时进度显示
 - ✅ 详细统计信息
+- ✅ **多线程并发处理（大幅提升速度）**
 
 ## 改进亮点
 
@@ -42,12 +43,13 @@
 
 **场景 1：反编译大量文件（推荐方式）**
 ```python
-# 直接保存到文件系统，不返回内容
+# 使用 8 个线程并发处理，大幅提升速度
 decompile_directory(
     directory_path="/path/to/classes",
     output_dir="/path/to/output",
     save_to_file=True,      # 默认值
-    show_progress=True      # 显示进度
+    show_progress=True,     # 显示进度
+    max_workers=8           # 8 线程并发
 )
 ```
 
@@ -62,10 +64,11 @@ decompile_file(
 
 **场景 3：静默批量处理**
 ```python
-# 不显示详细进度，仅返回统计
+# 不显示详细进度，仅返回统计，单线程处理
 decompile_files(
     file_paths=[...],
-    show_progress=False     # 仅显示统计信息
+    show_progress=False,    # 仅显示统计信息
+    max_workers=1           # 单线程
 )
 ```
 
@@ -183,13 +186,14 @@ GitHub: https://github.com/RuoJi6/java-decompiler-mcp
 ```
 
 ### 2. decompile_files
-批量反编译多个文件
+批量反编译多个文件（支持多线程）
 
 **参数：**
 - `file_paths` (必需): 文件路径列表
 - `output_dir` (可选): 输出目录
 - `save_to_file` (可选): 是否直接保存到文件系统，默认 `true`
 - `show_progress` (可选): 是否显示详细进度，默认 `true`
+- `max_workers` (可选): 最大并发线程数，默认 `4`（设为 `1` 则单线程）
 
 **示例：**
 ```
@@ -197,6 +201,7 @@ GitHub: https://github.com/RuoJi6/java-decompiler-mcp
 - /path/to/Class1.class
 - /path/to/Class2.class
 - /path/to/app.jar
+使用 8 个线程并发处理
 ```
 
 **返回结果：**
@@ -214,12 +219,13 @@ GitHub: https://github.com/RuoJi6/java-decompiler-mcp
 📁 总计: 3 个文件
 📄 生成: 46 个 .java 文件
 📂 输出目录: /output/dir
+🔧 并发线程: 4
 ============================================================
 💾 反编译结果已保存到文件系统
 ```
 
 ### 3. decompile_directory
-反编译目录下所有 .class 和 .jar 文件
+反编译目录下所有 .class 和 .jar 文件（支持多线程）
 
 **参数：**
 - `directory_path` (必需): 目录路径
@@ -227,10 +233,11 @@ GitHub: https://github.com/RuoJi6/java-decompiler-mcp
 - `recursive` (可选): 是否递归子目录，默认 `true`
 - `save_to_file` (可选): 是否直接保存到文件系统，默认 `true`
 - `show_progress` (可选): 是否显示详细进度，默认 `true`
+- `max_workers` (可选): 最大并发线程数，默认 `4`
 
 **示例：**
 ```
-反编译 /path/to/classes 目录下的所有 class 文件
+反编译 /path/to/classes 目录下的所有 class 文件，使用 8 个线程
 ```
 
 **返回结果：**
@@ -238,6 +245,7 @@ GitHub: https://github.com/RuoJi6/java-decompiler-mcp
 📂 扫描目录: /path/to/classes
 🔍 找到 46 个文件待反编译
 📤 输出目录: /path/to/classes/decompiled
+🔧 并发线程: 4
 
 ✅ [1/46] 成功: Controller1.class
 ✅ [2/46] 成功: Controller2.class
@@ -253,6 +261,7 @@ GitHub: https://github.com/RuoJi6/java-decompiler-mcp
 📁 总计: 46 个文件
 📄 生成: 46 个 .java 文件
 📂 输出目录: /path/to/classes/decompiled
+🔧 并发线程: 4
 ============================================================
 💾 反编译结果已保存到文件系统
 ```

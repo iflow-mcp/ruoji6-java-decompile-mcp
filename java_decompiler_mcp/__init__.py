@@ -10,6 +10,7 @@ import shutil
 import urllib.request
 from pathlib import Path
 from typing import Optional
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from mcp.server.fastmcp import FastMCP
 
 # CFR 下载地址
@@ -195,16 +196,18 @@ def decompile_files(
     file_paths: list[str],
     output_dir: Optional[str] = None,
     save_to_file: bool = True,
-    show_progress: bool = True
+    show_progress: bool = True,
+    max_workers: int = 4
 ) -> str:
     """
-    反编译多个 .class 或 .jar 文件
+    反编译多个 .class 或 .jar 文件（支持多线程）
     
     Args:
         file_paths: 要反编译的文件路径列表
         output_dir: 输出目录，默认为当前目录下的 decompiled 文件夹
         save_to_file: 是否直接保存到文件系统（推荐），默认为 True
         show_progress: 是否显示详细进度信息，默认为 True
+        max_workers: 最大并发线程数，默认为 4（设为 1 则单线程处理）
     
     Returns:
         反编译结果信息
@@ -230,36 +233,78 @@ def decompile_files(
     skip_count = 0
     total = len(file_paths)
     
-    for idx, file_path in enumerate(file_paths, 1):
+    # 预处理：过滤有效文件
+    valid_files = []
+    for file_path in file_paths:
         file_path = os.path.abspath(file_path)
-        
-        # 进度信息
-        if show_progress:
-            progress_msg = f"[{idx}/{total}] 处理中: {os.path.basename(file_path)}"
-            print(progress_msg, flush=True)
         
         if not os.path.isfile(file_path):
             if show_progress:
-                results.append(f"❌ [{idx}/{total}] 跳过（文件不存在）: {file_path}")
+                results.append(f"❌ 跳过（文件不存在）: {file_path}")
             skip_count += 1
             continue
         
         ext = os.path.splitext(file_path)[1].lower()
         if ext not in (".class", ".jar"):
             if show_progress:
-                results.append(f"❌ [{idx}/{total}] 跳过（不支持的类型）: {file_path}")
+                results.append(f"❌ 跳过（不支持的类型）: {file_path}")
             skip_count += 1
             continue
         
-        success, message = run_cfr(cfr_path, file_path, output_dir)
-        
-        if success:
+        valid_files.append(file_path)
+    
+    # 单线程处理
+    if max_workers == 1:
+        for idx, file_path in enumerate(valid_files, 1):
             if show_progress:
-                results.append(f"✅ [{idx}/{total}] 成功: {os.path.basename(file_path)}")
-            success_count += 1
-        else:
-            results.append(f"❌ [{idx}/{total}] 失败: {os.path.basename(file_path)} - {message}")
-            fail_count += 1
+                progress_msg = f"[{idx}/{len(valid_files)}] 处理中: {os.path.basename(file_path)}"
+                print(progress_msg, flush=True)
+            
+            success, message = run_cfr(cfr_path, file_path, output_dir)
+            
+            if success:
+                if show_progress:
+                    results.append(f"✅ [{idx}/{len(valid_files)}] 成功: {os.path.basename(file_path)}")
+                success_count += 1
+            else:
+                results.append(f"❌ [{idx}/{len(valid_files)}] 失败: {os.path.basename(file_path)} - {message}")
+                fail_count += 1
+    
+    # 多线程处理
+    else:
+        def process_file(file_path: str, idx: int) -> tuple[int, bool, str, str]:
+            """处理单个文件，返回 (索引, 成功标志, 文件名, 消息)"""
+            success, message = run_cfr(cfr_path, file_path, output_dir)
+            return idx, success, os.path.basename(file_path), message
+        
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            # 提交所有任务
+            future_to_file = {
+                executor.submit(process_file, file_path, idx): (idx, file_path)
+                for idx, file_path in enumerate(valid_files, 1)
+            }
+            
+            # 按完成顺序处理结果
+            for future in as_completed(future_to_file):
+                idx, file_path = future_to_file[future]
+                try:
+                    task_idx, success, filename, message = future.result()
+                    
+                    if show_progress:
+                        progress_msg = f"[{task_idx}/{len(valid_files)}] 完成: {filename}"
+                        print(progress_msg, flush=True)
+                    
+                    if success:
+                        if show_progress:
+                            results.append(f"✅ [{task_idx}/{len(valid_files)}] 成功: {filename}")
+                        success_count += 1
+                    else:
+                        results.append(f"❌ [{task_idx}/{len(valid_files)}] 失败: {filename} - {message}")
+                        fail_count += 1
+                        
+                except Exception as e:
+                    results.append(f"❌ [{idx}/{len(valid_files)}] 异常: {os.path.basename(file_path)} - {str(e)}")
+                    fail_count += 1
     
     # 统计生成的 Java 文件
     java_files = list(Path(output_dir).rglob("*.java"))
@@ -274,6 +319,7 @@ def decompile_files(
         f"📁 总计: {total} 个文件",
         f"📄 生成: {len(java_files)} 个 .java 文件",
         f"📂 输出目录: {output_dir}",
+        f"🔧 并发线程: {max_workers}",
         "="*60
     ]
     
@@ -293,10 +339,11 @@ def decompile_directory(
     output_dir: Optional[str] = None,
     recursive: bool = True,
     save_to_file: bool = True,
-    show_progress: bool = True
+    show_progress: bool = True,
+    max_workers: int = 4
 ) -> str:
     """
-    反编译指定目录下的所有 .class 和 .jar 文件
+    反编译指定目录下的所有 .class 和 .jar 文件（支持多线程）
     
     Args:
         directory_path: 要扫描的目录路径
@@ -304,6 +351,7 @@ def decompile_directory(
         recursive: 是否递归扫描子目录，默认为 True
         save_to_file: 是否直接保存到文件系统（推荐），默认为 True
         show_progress: 是否显示详细进度信息，默认为 True
+        max_workers: 最大并发线程数，默认为 4（设为 1 则单线程处理）
     
     Returns:
         反编译结果信息
@@ -325,13 +373,14 @@ def decompile_directory(
     
     # 显示扫描结果
     scan_info = [
-        f"📂 扫描目录: {directory_path}",
+        f"� 扫描目录: {directory_path}",
         f"🔍 找到 {len(files)} 个文件待反编译",
-        f"📤 输出目录: {output_dir}",
+        f"�📤 输出目录: {output_dir}",
+        f"🔧 并发线程: {max_workers}",
         ""
     ]
     
-    result = decompile_files(files, output_dir, save_to_file, show_progress)
+    result = decompile_files(files, output_dir, save_to_file, show_progress, max_workers)
     
     return "\n".join(scan_info) + result
 
