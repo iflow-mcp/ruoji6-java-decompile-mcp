@@ -114,7 +114,8 @@ def collect_files(path: str, extensions: tuple = (".class", ".jar")) -> list[str
 @mcp.tool()
 def decompile_file(
     file_path: str,
-    output_dir: Optional[str] = None
+    output_dir: Optional[str] = None,
+    save_to_file: bool = True
 ) -> str:
     """
     反编译单个 .class 或 .jar 文件
@@ -122,9 +123,10 @@ def decompile_file(
     Args:
         file_path: 要反编译的文件路径（.class 或 .jar）
         output_dir: 输出目录，默认为文件所在目录下的 decompiled 文件夹
+        save_to_file: 是否直接保存到文件系统（推荐），默认为 True。设为 False 时会返回反编译内容
     
     Returns:
-        反编译结果信息
+        反编译结果信息或内容
     """
     file_path = os.path.abspath(file_path)
     
@@ -151,7 +153,39 @@ def decompile_file(
     success, message = run_cfr(cfr_path, file_path, output_dir)
     
     if success:
-        return f"✅ 反编译成功\n文件: {file_path}\n输出目录: {output_dir}\n{message}"
+        # 统计生成的文件
+        java_files = list(Path(output_dir).rglob("*.java"))
+        result = {
+            "success": True,
+            "message": "反编译完成",
+            "file_count": len(java_files),
+            "output_dir": output_dir,
+            "source_file": file_path
+        }
+        
+        if save_to_file:
+            return (
+                f"✅ 反编译成功\n"
+                f"源文件: {file_path}\n"
+                f"输出目录: {output_dir}\n"
+                f"生成文件数: {len(java_files)}\n"
+                f"提示: 反编译结果已保存到文件系统"
+            )
+        else:
+            # 返回反编译内容（仅用于小文件）
+            content_parts = [f"✅ 反编译成功\n源文件: {file_path}\n输出目录: {output_dir}\n"]
+            for java_file in java_files[:10]:  # 最多返回前10个文件
+                try:
+                    with open(java_file, 'r', encoding='utf-8') as f:
+                        content = f.read()
+                        content_parts.append(f"\n{'='*60}\n文件: {java_file.name}\n{'='*60}\n{content}")
+                except Exception as e:
+                    content_parts.append(f"\n读取文件失败 {java_file.name}: {str(e)}")
+            
+            if len(java_files) > 10:
+                content_parts.append(f"\n\n⚠️ 共 {len(java_files)} 个文件，仅显示前 10 个。建议使用 save_to_file=True 直接保存到文件系统。")
+            
+            return "\n".join(content_parts)
     else:
         return f"❌ 反编译失败\n文件: {file_path}\n错误: {message}"
 
@@ -159,7 +193,9 @@ def decompile_file(
 @mcp.tool()
 def decompile_files(
     file_paths: list[str],
-    output_dir: Optional[str] = None
+    output_dir: Optional[str] = None,
+    save_to_file: bool = True,
+    show_progress: bool = True
 ) -> str:
     """
     反编译多个 .class 或 .jar 文件
@@ -167,6 +203,8 @@ def decompile_files(
     Args:
         file_paths: 要反编译的文件路径列表
         output_dir: 输出目录，默认为当前目录下的 decompiled 文件夹
+        save_to_file: 是否直接保存到文件系统（推荐），默认为 True
+        show_progress: 是否显示详细进度信息，默认为 True
     
     Returns:
         反编译结果信息
@@ -189,41 +227,73 @@ def decompile_files(
     results = []
     success_count = 0
     fail_count = 0
+    skip_count = 0
+    total = len(file_paths)
     
-    for file_path in file_paths:
+    for idx, file_path in enumerate(file_paths, 1):
         file_path = os.path.abspath(file_path)
         
+        # 进度信息
+        if show_progress:
+            progress_msg = f"[{idx}/{total}] 处理中: {os.path.basename(file_path)}"
+            print(progress_msg, flush=True)
+        
         if not os.path.isfile(file_path):
-            results.append(f"❌ 跳过（文件不存在）: {file_path}")
-            fail_count += 1
+            if show_progress:
+                results.append(f"❌ [{idx}/{total}] 跳过（文件不存在）: {file_path}")
+            skip_count += 1
             continue
         
         ext = os.path.splitext(file_path)[1].lower()
         if ext not in (".class", ".jar"):
-            results.append(f"❌ 跳过（不支持的类型）: {file_path}")
-            fail_count += 1
+            if show_progress:
+                results.append(f"❌ [{idx}/{total}] 跳过（不支持的类型）: {file_path}")
+            skip_count += 1
             continue
         
         success, message = run_cfr(cfr_path, file_path, output_dir)
         
         if success:
-            results.append(f"✅ 成功: {file_path}")
+            if show_progress:
+                results.append(f"✅ [{idx}/{total}] 成功: {os.path.basename(file_path)}")
             success_count += 1
         else:
-            results.append(f"❌ 失败: {file_path} - {message}")
+            results.append(f"❌ [{idx}/{total}] 失败: {os.path.basename(file_path)} - {message}")
             fail_count += 1
     
-    summary = f"\n📊 统计: 成功 {success_count}, 失败 {fail_count}, 共 {len(file_paths)} 个文件"
-    summary += f"\n📁 输出目录: {output_dir}"
+    # 统计生成的 Java 文件
+    java_files = list(Path(output_dir).rglob("*.java"))
     
-    return "\n".join(results) + summary
+    summary = [
+        "\n" + "="*60,
+        "📊 反编译完成统计",
+        "="*60,
+        f"✅ 成功: {success_count}",
+        f"❌ 失败: {fail_count}",
+        f"⏭️  跳过: {skip_count}",
+        f"📁 总计: {total} 个文件",
+        f"📄 生成: {len(java_files)} 个 .java 文件",
+        f"📂 输出目录: {output_dir}",
+        "="*60
+    ]
+    
+    if save_to_file:
+        summary.append("💾 反编译结果已保存到文件系统")
+    
+    # 如果显示进度，包含详细结果
+    if show_progress and results:
+        return "\n".join(results) + "\n" + "\n".join(summary)
+    else:
+        return "\n".join(summary)
 
 
 @mcp.tool()
 def decompile_directory(
     directory_path: str,
     output_dir: Optional[str] = None,
-    recursive: bool = True
+    recursive: bool = True,
+    save_to_file: bool = True,
+    show_progress: bool = True
 ) -> str:
     """
     反编译指定目录下的所有 .class 和 .jar 文件
@@ -232,6 +302,8 @@ def decompile_directory(
         directory_path: 要扫描的目录路径
         output_dir: 输出目录，默认为目标目录下的 decompiled 文件夹
         recursive: 是否递归扫描子目录，默认为 True
+        save_to_file: 是否直接保存到文件系统（推荐），默认为 True
+        show_progress: 是否显示详细进度信息，默认为 True
     
     Returns:
         反编译结果信息
@@ -251,7 +323,17 @@ def decompile_directory(
     if output_dir is None:
         output_dir = os.path.join(directory_path, "decompiled")
     
-    return decompile_files(files, output_dir)
+    # 显示扫描结果
+    scan_info = [
+        f"📂 扫描目录: {directory_path}",
+        f"🔍 找到 {len(files)} 个文件待反编译",
+        f"📤 输出目录: {output_dir}",
+        ""
+    ]
+    
+    result = decompile_files(files, output_dir, save_to_file, show_progress)
+    
+    return "\n".join(scan_info) + result
 
 
 @mcp.tool()

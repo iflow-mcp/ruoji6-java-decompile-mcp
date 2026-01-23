@@ -9,6 +9,65 @@
 - ✅ 目录递归扫描反编译
 - ✅ 自定义输出目录
 - ✅ 自动下载 CFR 反编译器
+- ✅ 直接保存到文件系统（避免 token 限制）
+- ✅ 实时进度显示
+- ✅ 详细统计信息
+
+## 改进亮点
+
+### 🚀 解决大文件/大量文件反编译问题
+
+**问题：** 当反编译大量文件时，如果将所有结果作为字符串返回，可能超过 MCP 的 token 限制（例如 413,072 字符）。
+
+**解决方案：**
+
+1. **直接保存到文件系统**（推荐）
+   - 新增 `save_to_file` 参数（默认 `true`）
+   - 反编译结果直接写入指定目录
+   - 仅返回摘要信息（成功数、失败数、输出路径等）
+   - 避免通过 MCP 传输大量内容
+
+2. **实时进度显示**
+   - 新增 `show_progress` 参数（默认 `true`）
+   - 显示当前处理进度：`[1/46] 处理中: Controller.class`
+   - 实时反馈处理状态
+
+3. **详细统计报告**
+   - 成功/失败/跳过文件数
+   - 生成的 .java 文件总数
+   - 输出目录路径
+   - 清晰的格式化输出
+
+### 使用示例
+
+**场景 1：反编译大量文件（推荐方式）**
+```python
+# 直接保存到文件系统，不返回内容
+decompile_directory(
+    directory_path="/path/to/classes",
+    output_dir="/path/to/output",
+    save_to_file=True,      # 默认值
+    show_progress=True      # 显示进度
+)
+```
+
+**场景 2：反编译少量文件并查看内容**
+```python
+# 返回反编译内容（仅适用于小文件）
+decompile_file(
+    file_path="/path/to/MyClass.class",
+    save_to_file=False      # 返回内容而不是保存
+)
+```
+
+**场景 3：静默批量处理**
+```python
+# 不显示详细进度，仅返回统计
+decompile_files(
+    file_paths=[...],
+    show_progress=False     # 仅显示统计信息
+)
+```
 
 ## 环境要求
 
@@ -107,10 +166,20 @@ GitHub: https://github.com/RuoJi6/java-decompiler-mcp
 **参数：**
 - `file_path` (必需): 要反编译的文件路径
 - `output_dir` (可选): 输出目录，默认为文件所在目录下的 `decompiled` 文件夹
+- `save_to_file` (可选): 是否直接保存到文件系统，默认 `true`（推荐）
 
 **示例：**
 ```
 反编译 /path/to/MyClass.class 到 /output/dir
+```
+
+**返回结果：**
+```
+✅ 反编译成功
+源文件: /path/to/MyClass.class
+输出目录: /output/dir
+生成文件数: 1
+提示: 反编译结果已保存到文件系统
 ```
 
 ### 2. decompile_files
@@ -119,6 +188,8 @@ GitHub: https://github.com/RuoJi6/java-decompiler-mcp
 **参数：**
 - `file_paths` (必需): 文件路径列表
 - `output_dir` (可选): 输出目录
+- `save_to_file` (可选): 是否直接保存到文件系统，默认 `true`
+- `show_progress` (可选): 是否显示详细进度，默认 `true`
 
 **示例：**
 ```
@@ -128,17 +199,62 @@ GitHub: https://github.com/RuoJi6/java-decompiler-mcp
 - /path/to/app.jar
 ```
 
+**返回结果：**
+```
+✅ [1/3] 成功: Class1.class
+✅ [2/3] 成功: Class2.class
+✅ [3/3] 成功: app.jar
+
+============================================================
+📊 反编译完成统计
+============================================================
+✅ 成功: 3
+❌ 失败: 0
+⏭️  跳过: 0
+📁 总计: 3 个文件
+📄 生成: 46 个 .java 文件
+📂 输出目录: /output/dir
+============================================================
+💾 反编译结果已保存到文件系统
+```
+
 ### 3. decompile_directory
 反编译目录下所有 .class 和 .jar 文件
 
 **参数：**
 - `directory_path` (必需): 目录路径
 - `output_dir` (可选): 输出目录
-- `recursive` (可选): 是否递归子目录，默认 true
+- `recursive` (可选): 是否递归子目录，默认 `true`
+- `save_to_file` (可选): 是否直接保存到文件系统，默认 `true`
+- `show_progress` (可选): 是否显示详细进度，默认 `true`
 
 **示例：**
 ```
 反编译 /path/to/classes 目录下的所有 class 文件
+```
+
+**返回结果：**
+```
+📂 扫描目录: /path/to/classes
+🔍 找到 46 个文件待反编译
+📤 输出目录: /path/to/classes/decompiled
+
+✅ [1/46] 成功: Controller1.class
+✅ [2/46] 成功: Controller2.class
+...
+✅ [46/46] 成功: Utils.class
+
+============================================================
+📊 反编译完成统计
+============================================================
+✅ 成功: 46
+❌ 失败: 0
+⏭️  跳过: 0
+📁 总计: 46 个文件
+📄 生成: 46 个 .java 文件
+📂 输出目录: /path/to/classes/decompiled
+============================================================
+💾 反编译结果已保存到文件系统
 ```
 
 ### 4. download_cfr_tool
