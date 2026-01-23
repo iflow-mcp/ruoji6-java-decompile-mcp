@@ -90,7 +90,7 @@ decompile_files(
     "java-decompiler": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["java-decompiler-mcp"],
+      "args": ["java-decompile-mcp"],
       "env": {
         "CFR_PATH": "/你的路径/cfr-0.152.jar"
       },
@@ -126,7 +126,7 @@ uv pip install "mcp>=1.0.0"
   "mcpServers": {
     "java-decompiler": {
       "command": "uvx",
-      "args": ["java-decompiler-mcp"],
+      "args": ["java-decompile-mcp"],
       "disabled": false
     }
   }
@@ -159,7 +159,7 @@ uv pip install "mcp>=1.0.0"
 
 ## 项目地址
 
-GitHub: https://github.com/RuoJi6/java-decompiler-mcp
+GitHub: https://github.com/RuoJi6/java-decompile-mcp
 
 ## 可用工具
 

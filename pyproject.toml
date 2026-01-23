@@ -1,5 +1,5 @@
 [project]
-name = "java-decompiler-mcp"
+name = "java-decompile-mcp"
 version = "0.3.0"
 description = "MCP server for Java class and jar file decompilation using CFR"
 readme = "README.md"
@@ -23,12 +23,12 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/RuoJi6/java-decompiler-mcp"
-Repository = "https://github.com/RuoJi6/java-decompiler-mcp"
-Issues = "https://github.com/RuoJi6/java-decompiler-mcp/issues"
+Homepage = "https://github.com/RuoJi6/java-decompile-mcp"
+Repository = "https://github.com/RuoJi6/java-decompile-mcp"
+Issues = "https://github.com/RuoJi6/java-decompile-mcp/issues"
 
 [project.scripts]
-java-decompiler-mcp = "java_decompiler_mcp:mcp.run"
+java-decompile-mcp = "java_decompiler_mcp:mcp.run"
 
 [build-system]
 requires = ["hatchling"]
