@@ -1,5 +1,5 @@
 [project]
-name = "java-decompile-mcp"
+name = "iflow-mcp_ruoji6-java-decompile-mcp"
 version = "0.3.1"
 description = "MCP server for Java class and jar file decompilation using CFR"
 readme = "README.md"
@@ -28,7 +28,7 @@ Repository = "https://github.com/RuoJi6/java-decompile-mcp"
 Issues = "https://github.com/RuoJi6/java-decompile-mcp/issues"
 
 [project.scripts]
-java-decompile-mcp = "java_decompiler_mcp:mcp.run"
+iflow-mcp_ruoji6-java-decompile-mcp = "java_decompiler_mcp:mcp.run"
 
 [build-system]
 requires = ["hatchling"]
